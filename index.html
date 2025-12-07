@@ -1,0 +1,1787 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Как работает браузер</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+
+        :root {
+            --primary: #2563eb;
+            --primary-light: rgba(37, 99, 235, 0.1);
+            --secondary: #7c3aed;
+            --accent: #06b6d4;
+            --dark: #0f172a;
+            --dark-light: #1e293b;
+            --gray: #64748b;
+            --gray-light: #e2e8f0;
+            --white: #ffffff;
+            --border: #334155;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            --modal-overlay: rgba(15, 23, 42, 0.95);
+        }
+
+        html, body {
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            background-color: var(--dark);
+            color: var(--white);
+            line-height: 1.6;
+            font-weight: 300;
+        }
+
+        /* Main Container - без хедера */
+        .main-container {
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* Left Panel */
+        .current-process {
+            width: 35%;
+            padding: 2rem;
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            max-height: 100vh;
+        }
+
+        .current-process::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .current-process::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .current-process::-webkit-scrollbar-thumb {
+            background: var(--gray);
+            border-radius: 2px;
+        }
+
+        .process-header {
+            margin-bottom: 2rem;
+        }
+
+        .process-header h1 {
+            font-size: 1.8rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .process-header p {
+            color: var(--gray);
+            font-size: 0.95rem;
+            line-height: 1.4;
+        }
+
+        /* Process Details */
+        .process-details {
+            background: var(--dark-light);
+            border-radius: 12px;
+            padding: 1.5rem;
+            border: 1px solid var(--border);
+            margin-bottom: 1.5rem;
+        }
+
+        .detail-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.2rem;
+        }
+
+        .detail-item {
+            margin-bottom: 0;
+            position: relative;
+        }
+
+        .detail-label {
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+            font-size: 0.8rem;
+            color: var(--gray);
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            cursor: help;
+        }
+
+        .info-icon {
+            color: var(--accent);
+            font-size: 0.75rem;
+            cursor: help;
+        }
+
+        .detail-value {
+            font-size: 1rem;
+            font-weight: 500;
+            color: var(--white);
+        }
+
+        /* Tooltip */
+        .tooltip {
+            position: absolute;
+            background: var(--dark);
+            color: var(--gray-light);
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            line-height: 1.4;
+            width: 220px;
+            z-index: 10000;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--border);
+            display: none;
+            top: 100%;
+            left: 0;
+            margin-top: 0.5rem;
+        }
+
+        .tooltip::before {
+            content: '';
+            position: absolute;
+            top: -6px;
+            left: 15px;
+            width: 10px;
+            height: 10px;
+            background: var(--dark);
+            transform: rotate(45deg);
+            border-left: 1px solid var(--border);
+            border-top: 1px solid var(--border);
+        }
+
+        .detail-label:hover .tooltip {
+            display: block;
+        }
+
+        /* Process Description */
+        .process-description {
+            background: var(--dark-light);
+            border-radius: 12px;
+            padding: 1.5rem;
+            border: 1px solid var(--border);
+            flex: 1;
+            min-height: 200px;
+        }
+
+        .description-title {
+            font-size: 0.9rem;
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 1.2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .learn-more-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .learn-more-btn:hover {
+            background: var(--secondary);
+            transform: translateY(-1px);
+        }
+
+        .description-content {
+            color: var(--gray-light);
+            font-size: 0.95rem;
+            line-height: 1.7;
+            height: calc(100% - 2rem);
+            overflow-y: auto;
+        }
+
+        .description-content p {
+            margin-bottom: 1rem;
+        }
+
+        .description-content ul {
+            padding-left: 1.2rem;
+            margin-bottom: 1rem;
+        }
+
+        .description-content li {
+            margin-bottom: 0.5rem;
+        }
+
+        .description-content::-webkit-scrollbar {
+            width: 3px;
+        }
+
+        .description-content::-webkit-scrollbar-thumb {
+            background: var(--gray);
+            border-radius: 1.5px;
+        }
+
+        /* Right Panel - Schema */
+        .schema-container {
+            flex: 1;
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            max-height: 100vh;
+        }
+
+        .schema-header {
+            margin-bottom: 2rem;
+            flex-shrink: 0;
+        }
+
+        .schema-header h2 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .schema-header p {
+            color: var(--gray);
+            font-size: 0.95rem;
+        }
+
+        .schema-visualization {
+            flex: 1;
+            position: relative;
+            min-height: 450px;
+            margin-bottom: 1.5rem;
+            overflow: hidden;
+        }
+
+        /* Flow Diagram - Clean and organized */
+        .flow-diagram {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            min-height: 400px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            left: -15px;
+        }
+
+        /* Main flow container */
+        .flow-main {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            width: 100%;
+            height: 70%;
+        }
+
+        /* Nodes - Clean grid layout */
+        .node {
+            position: absolute;
+            width: 150px;
+            height: 120px;
+            background: var(--dark-light);
+            border-radius: 12px;
+            border: 2px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            z-index: 10;
+            padding: 1rem;
+            text-align: center;
+        }
+
+        /* Main flow nodes (left to right) */
+        #node1 { top: 20%; left: 5%; }           /* Парсинг */
+        #node2 { top: 20%; left: 30%; }          /* DOM Tree */
+        #node3 { top: 20%; left: 55%; }          /* Render Tree */
+        #node4 { top: 55%; left: 5%; }           /* Layout */
+        #node5 { top: 55%; left: 30%; }          /* Painting */
+        #node6 { top: 55%; left: 55%; }          /* Compositing */
+        
+        /* Parallel nodes (right side) */
+        #node7 { top: 20%; left: 85%; }          /* JS Engine */
+        #node8 { top: 55%; left: 85%; }          /* Event Loop */
+
+        .node:hover {
+            border-color: var(--primary);
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 12px 24px rgba(0, 0, 0, 0.25);
+        }
+
+        .node.active {
+            border-color: var(--primary);
+        }
+
+        .node-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--dark), var(--dark-light));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 0.75rem;
+            font-size: 1.3rem;
+            color: var(--white);
+        }
+
+        .node.active .node-icon {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+        }
+
+        .node-title {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+            color: var(--white);
+        }
+
+        .node-subtitle {
+            font-size: 0.8rem;
+            color: var(--gray);
+            line-height: 1.2;
+        }
+
+        /* Connections - Simple and clean */
+        .connection {
+            position: absolute;
+            background: rgba(37, 99, 235, 0.2);
+            z-index: 5;
+            transition: all 0.3s ease;
+        }
+
+        /* Horizontal connections (main flow) */
+        #conn1 { width: 20%; top: 26%; left: 18%; height: 2px; } /* Парсинг → DOM Tree */
+        #conn2 { width: 20%; top: 26%; left: 43%; height: 2px; } /* DOM Tree → Render Tree */
+        
+        /* Vertical connections */
+        #conn3 { height: 30%; top: 26%; left: 18%; width: 2px; } /* DOM Tree → Layout */
+        #conn4 { height: 30%; top: 26%; left: 43%; width: 2px; } /* Render Tree → Painting */
+        #conn5 { height: 30%; top: 26%; left: 68%; width: 2px; } /* Compositing connection */
+        
+        /* Bottom horizontal connections */
+        #conn6 { width: 20%; top: 61%; left: 18%; height: 2px; } /* Layout → Painting */
+        #conn7 { width: 20%; top: 61%; left: 43%; height: 2px; } /* Painting → Compositing */
+        
+        /* JS Engine connections */
+        #conn8 { width: 25%; top: 26%; left: 70%; height: 2px; } /* JS Engine to main flow */
+        #conn9 { height: 30%; top: 26%; left: 90%; width: 2px; } /* JS Engine → Event Loop */
+
+        .connection.active {
+            background: linear-gradient(90deg, var(--primary), var(--accent));
+            box-shadow: 0 0 8px rgba(37, 99, 235, 0.4);
+            height: 3px;
+            width: 3px;
+        }
+
+        /* Arrow heads */
+        .connection::after {
+            content: '';
+            position: absolute;
+            width: 0;
+            height: 0;
+            border-style: solid;
+        }
+
+        /* Right arrows */
+        #conn1::after, #conn2::after, #conn6::after, #conn7::after, #conn8::after {
+            right: -6px;
+            top: 50%;
+            transform: translateY(-50%);
+            border-width: 5px 0 5px 8px;
+            border-color: transparent transparent transparent rgba(37, 99, 235, 0.2);
+        }
+
+        /* Down arrows */
+        #conn3::after, #conn4::after, #conn5::after, #conn9::after {
+            bottom: -6px;
+            left: 50%;
+            transform: translateX(-50%);
+            border-width: 8px 5px 0 5px;
+            border-color: rgba(37, 99, 235, 0.2) transparent transparent transparent;
+        }
+
+        .connection.active::after {
+            border-color: transparent transparent transparent var(--accent);
+        }
+
+        .connection.active#conn3::after,
+        .connection.active#conn4::after,
+        .connection.active#conn5::after,
+        .connection.active#conn9::after {
+            border-color: var(--accent) transparent transparent transparent;
+        }
+
+        /* Process Timeline */
+        .process-timeline {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.2rem;
+            background: var(--dark-light);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            flex-shrink: 0;
+            margin-top: auto;
+        }
+
+        .timeline-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            padding: 0.6rem;
+            border-radius: 10px;
+            min-width: 90px;
+            flex: 1;
+            max-width: 110px;
+        }
+
+        .timeline-item:hover {
+            background: var(--primary-light);
+            transform: translateY(-2px);
+        }
+
+        .timeline-item.active {
+            background: var(--primary-light);
+        }
+
+        .timeline-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 10px;
+            background: var(--dark);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 0.6rem;
+            font-size: 1.1rem;
+            color: var(--gray);
+        }
+
+        .timeline-item.active .timeline-icon {
+            background: var(--primary);
+            color: var(--white);
+        }
+
+        .timeline-label {
+            font-size: 0.85rem;
+            color: var(--gray);
+            text-align: center;
+            font-weight: 500;
+        }
+
+        .timeline-item.active .timeline-label {
+            color: var(--white);
+            font-weight: 600;
+        }
+
+        /* Modal Window */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--modal-overlay);
+            z-index: 2000;
+            backdrop-filter: blur(8px);
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .modal-content {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 90%;
+            max-width: 700px;
+            max-height: 80vh;
+            background: var(--dark-light);
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            animation: slideUp 0.4s ease;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translate(-50%, -40%);
+            }
+            to {
+                opacity: 1;
+                transform: translate(-50%, -50%);
+            }
+        }
+
+        .modal-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-header h3 {
+            font-size: 1.5rem;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .close-modal {
+            background: none;
+            border: none;
+            color: var(--gray);
+            font-size: 1.5rem;
+            cursor: pointer;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            transition: all 0.2s;
+        }
+
+        .close-modal:hover {
+            background: var(--dark);
+            color: var(--white);
+        }
+
+        .modal-body {
+            padding: 1.5rem;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .modal-section {
+            margin-bottom: 2rem;
+        }
+
+        .modal-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .modal-section h4 {
+            color: var(--accent);
+            font-size: 1.1rem;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .modal-section p {
+            color: var(--gray-light);
+            line-height: 1.7;
+            margin-bottom: 1rem;
+        }
+
+        .simple-explanation {
+            background: var(--dark);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin: 1.5rem 0;
+            border-left: 4px solid var(--primary);
+        }
+
+        .simple-explanation h5 {
+            color: var(--accent);
+            font-size: 1rem;
+            margin-bottom: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .example-box {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+            padding: 1.25rem;
+            margin: 1.25rem 0;
+            border: 1px solid var(--border);
+        }
+
+        .code-example {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            padding: 1rem;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9rem;
+            color: #7dd3fc;
+            margin: 1rem 0;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+        }
+
+        .tips-list {
+            list-style: none;
+            padding: 0;
+        }
+
+        .tips-list li {
+            padding: 0.5rem 0;
+            color: var(--gray-light);
+            display: flex;
+            align-items: flex-start;
+            gap: 0.5rem;
+        }
+
+        .tips-list li i {
+            color: var(--accent);
+            margin-top: 0.2rem;
+        }
+
+        .modal-footer {
+            padding: 1.25rem 1.5rem;
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-nav {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .modal-btn {
+            padding: 0.6rem 1.2rem;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--dark);
+            color: var(--white);
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .modal-btn:hover {
+            background: var(--dark-light);
+        }
+
+        .modal-btn.primary {
+            background: var(--primary);
+            border-color: var(--primary);
+        }
+
+        .modal-btn.primary:hover {
+            background: var(--secondary);
+            border-color: var(--secondary);
+        }
+
+        .modal-steps {
+            color: var(--gray);
+            font-size: 0.85rem;
+        }
+
+        /* Responsive */
+        @media (max-width: 1200px) {
+            .main-container {
+                flex-direction: column;
+                height: auto;
+            }
+
+            .current-process,
+            .schema-container {
+                width: 100%;
+                max-height: 50vh;
+            }
+
+            .current-process {
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+            }
+
+            .process-timeline {
+                overflow-x: auto;
+                justify-content: flex-start;
+                gap: 1rem;
+            }
+
+            .modal-content {
+                width: 95%;
+                max-height: 90vh;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .current-process,
+            .schema-container {
+                padding: 1.5rem;
+            }
+
+            .detail-grid {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+
+            .node {
+                width: 130px;
+                height: 110px;
+            }
+
+            .node-icon {
+                width: 40px;
+                height: 40px;
+                font-size: 1.1rem;
+            }
+
+            .modal-body {
+                padding: 1rem;
+            }
+        }
+
+        /* No scroll functionality */
+        body {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        body::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Main Container - без хедера -->
+    <div class="main-container">
+        <!-- Left Panel - Current Process -->
+        <section class="current-process">
+            <div class="process-header">
+                <h1 id="processName">Парсинг HTML/CSS</h1>
+                <p id="processTagline">Браузер читает код страницы и понимает её структуру</p>
+            </div>
+
+            <div class="process-details">
+                <div class="detail-grid">
+                    <div class="detail-item">
+                        <div class="detail-label">
+                            Сложность
+                            <i class="fas fa-question-circle info-icon"></i>
+                            <div class="tooltip">
+                                Насколько процесс сложен для браузера. Высокая сложность может замедлить загрузку страницы.
+                            </div>
+                        </div>
+                        <span class="detail-value" id="complexity">Средняя</span>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">
+                            Поток
+                            <i class="fas fa-question-circle info-icon"></i>
+                            <div class="tooltip">
+                                Где выполняется процесс. Основной поток обрабатывает интерфейс. Блокировка потока останавливает загрузку страницы.
+                            </div>
+                        </div>
+                        <span class="detail-value" id="executionThread">Основной</span>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">
+                            Блокирует
+                            <i class="fas fa-question-circle info-icon"></i>
+                            <div class="tooltip">
+                                Останавливает ли процесс показ страницы. "Да" значит страница не появится, пока процесс не завершится.
+                            </div>
+                        </div>
+                        <span class="detail-value" id="blocksRendering">Да</span>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">
+                            Оптимизация
+                            <i class="fas fa-question-circle info-icon"></i>
+                            <div class="tooltip">
+                                Простой совет, как ускорить этот процесс. Помогает сделать сайт быстрее.
+                            </div>
+                        </div>
+                        <span class="detail-value" id="optimizationTip">Уменьшайте файлы</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="process-description">
+                <div class="description-title">
+                    <span>
+                        <i class="fas fa-info-circle"></i>
+                        Простое объяснение
+                    </span>
+                    <button class="learn-more-btn" id="learnMoreBtn">
+                        <i class="fas fa-graduation-cap"></i> Подробнее
+                    </button>
+                </div>
+                <div class="description-content" id="processDescription">
+                    <p>Представьте, что браузер — это строитель, а HTML и CSS — это чертежи дома.</p>
+                    
+                    <p><strong>1. Чтение HTML</strong><br>
+                    Браузер читает структуру страницы как книгу. Он смотрит, какие элементы есть на странице: заголовки, тексты, картинки, кнопки.</p>
+                    
+                    <p><strong>2. Чтение CSS</strong><br>
+                    Затем браузер смотрит, как эти элементы должны выглядеть: какой цвет, размер, где они должны располагаться.</p>
+                    
+                    <p><strong>3. Создание дерева</strong><br>
+                    Из полученной информации браузер строит "дерево" страницы в своей памяти. Это как план дома, который строитель держит в голове.</p>
+                    
+                    <p><strong>4. Подготовка к отрисовке</strong><br>
+                    Когда план готов, браузер начинает готовить всё для показа на экране.</p>
+                    
+                    <p><strong>Важно:</strong> если HTML и CSS файлы очень большие, страница будет загружаться медленнее.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Right Panel - Schema -->
+        <section class="schema-container">
+            <div class="schema-header">
+                <h2>Схема работы браузера</h2>
+                <p>Нажмите на любой блок для изучения</p>
+            </div>
+
+            <div class="schema-visualization">
+                <div class="flow-diagram">
+                    <!-- Connections -->
+                    <div class="connection active" id="conn1"></div>
+                    <div class="connection" id="conn2"></div>
+                    <div class="connection" id="conn3"></div>
+                    <div class="connection" id="conn4"></div>
+                    <div class="connection" id="conn5"></div>
+                    <div class="connection" id="conn6"></div>
+                    <div class="connection" id="conn7"></div>
+                    <div class="connection" id="conn8"></div>
+                    <div class="connection" id="conn9"></div>
+                    
+                    <!-- Nodes - Clean and organized -->
+                    <div class="node active" id="node1">
+                        <div class="node-icon">
+                            <i class="fas fa-code"></i>
+                        </div>
+                        <div class="node-title">Парсинг</div>
+                        <div class="node-subtitle">HTML/CSS</div>
+                    </div>
+                    
+                    <div class="node" id="node2">
+                        <div class="node-icon">
+                            <i class="fas fa-sitemap"></i>
+                        </div>
+                        <div class="node-title">DOM Tree</div>
+                        <div class="node-subtitle">Структура</div>
+                    </div>
+                    
+                    <div class="node" id="node3">
+                        <div class="node-icon">
+                            <i class="fas fa-project-diagram"></i>
+                        </div>
+                        <div class="node-title">Render Tree</div>
+                        <div class="node-subtitle">Дерево отрисовки</div>
+                    </div>
+                    
+                    <div class="node" id="node4">
+                        <div class="node-icon">
+                            <i class="fas fa-ruler-combined"></i>
+                        </div>
+                        <div class="node-title">Layout</div>
+                        <div class="node-subtitle">Расчёт размеров</div>
+                    </div>
+                    
+                    <div class="node" id="node5">
+                        <div class="node-icon">
+                            <i class="fas fa-paint-brush"></i>
+                        </div>
+                        <div class="node-title">Painting</div>
+                        <div class="node-subtitle">Отрисовка</div>
+                    </div>
+                    
+                    <div class="node" id="node6">
+                        <div class="node-icon">
+                            <i class="fas fa-layer-group"></i>
+                        </div>
+                        <div class="node-title">Compositing</div>
+                        <div class="node-subtitle">Сборка слоёв</div>
+                    </div>
+                    
+                    <div class="node" id="node7">
+                        <div class="node-icon">
+                            <i class="fas fa-bolt"></i>
+                        </div>
+                        <div class="node-title">JS Engine</div>
+                        <div class="node-subtitle">JavaScript</div>
+                    </div>
+                    
+                    <div class="node" id="node8">
+                        <div class="node-icon">
+                            <i class="fas fa-infinity"></i>
+                        </div>
+                        <div class="node-title">Event Loop</div>
+                        <div class="node-subtitle">Очередь задач</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Process Timeline -->
+            <div class="process-timeline">
+                <div class="timeline-item active" data-process="parsing">
+                    <div class="timeline-icon">
+                        <i class="fas fa-code"></i>
+                    </div>
+                    <div class="timeline-label">Парсинг</div>
+                </div>
+                <div class="timeline-item" data-process="dom-tree">
+                    <div class="timeline-icon">
+                        <i class="fas fa-sitemap"></i>
+                    </div>
+                    <div class="timeline-label">DOM Tree</div>
+                </div>
+                <div class="timeline-item" data-process="render-tree">
+                    <div class="timeline-icon">
+                        <i class="fas fa-project-diagram"></i>
+                    </div>
+                    <div class="timeline-label">Render Tree</div>
+                </div>
+                <div class="timeline-item" data-process="layout">
+                    <div class="timeline-icon">
+                        <i class="fas fa-ruler-combined"></i>
+                    </div>
+                    <div class="timeline-label">Layout</div>
+                </div>
+                <div class="timeline-item" data-process="painting">
+                    <div class="timeline-icon">
+                        <i class="fas fa-paint-brush"></i>
+                    </div>
+                    <div class="timeline-label">Painting</div>
+                </div>
+                <div class="timeline-item" data-process="compositing">
+                    <div class="timeline-icon">
+                        <i class="fas fa-layer-group"></i>
+                    </div>
+                    <div class="timeline-label">Compositing</div>
+                </div>
+                <div class="timeline-item" data-process="js-engine">
+                    <div class="timeline-icon">
+                        <i class="fas fa-bolt"></i>
+                    </div>
+                    <div class="timeline-label">JS Engine</div>
+                </div>
+                <div class="timeline-item" data-process="event-loop">
+                    <div class="timeline-icon">
+                        <i class="fas fa-infinity"></i>
+                    </div>
+                    <div class="timeline-label">Event Loop</div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Modal Window -->
+    <div class="modal" id="processModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalTitle">Парсинг HTML/CSS</h3>
+                <button class="close-modal" id="closeModal">&times;</button>
+            </div>
+            <div class="modal-body" id="modalBody">
+                <!-- Content will be loaded dynamically -->
+            </div>
+            <div class="modal-footer">
+                <div class="modal-nav">
+                    <button class="modal-btn" id="prevBtn">
+                        <i class="fas fa-arrow-left"></i> Назад
+                    </button>
+                    <button class="modal-btn primary" id="nextBtn">
+                        Далее <i class="fas fa-arrow-right"></i>
+                    </button>
+                </div>
+                <div class="modal-steps" id="modalSteps">Шаг 1 из 3</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Упрощенные данные для новичков
+        const processes = {
+            parsing: {
+                name: "Парсинг HTML/CSS",
+                tagline: "Браузер читает код страницы и понимает её структуру",
+                complexity: "Средняя",
+                executionThread: "Основной",
+                blocksRendering: "Да",
+                optimizationTip: "Уменьшайте файлы",
+                simpleDescription: `
+                    <p>Представьте, что браузер — это строитель, а HTML и CSS — это чертежи дома.</p>
+                    
+                    <p><strong>1. Чтение HTML</strong><br>
+                    Браузер читает структуру страницы как книгу. Он смотрит, какие элементы есть на странице: заголовки, тексты, картинки, кнопки.</p>
+                    
+                    <p><strong>2. Чтение CSS</strong><br>
+                    Затем браузер смотрит, как эти элементы должны выглядеть: какой цвет, размер, где они должны располагаться.</p>
+                    
+                    <p><strong>3. Создание дерева</strong><br>
+                    Из полученной информации браузер строит "дерево" страницы в своей памяти. Это как план дома, который строитель держит в голове.</p>
+                    
+                    <p><strong>4. Подготовка к отрисовке</strong><br>
+                    Когда план готов, браузер начинает готовить всё для показа на экране.</p>
+                    
+                    <p><strong>Важно:</strong> если HTML и CSS файлы очень большие, страница будет загружаться медленнее.</p>
+                `,
+                
+                // Детальная информация для модального окна
+                modalSections: [
+                    {
+                        title: "Что такое парсинг?",
+                        icon: "fas fa-question",
+                        content: `
+                            <p>Парсинг — это когда браузер читает и понимает HTML и CSS код вашей страницы.</p>
+                            
+                            <div class="simple-explanation">
+                                <h5><i class="fas fa-lightbulb"></i> Простая аналогия</h5>
+                                <p>Представьте, что вы получили письмо на иностранном языке. Парсинг — это процесс перевода этого письма на ваш родной язык, чтобы вы могли его понять.</p>
+                            </div>
+                            
+                            <div class="example-box">
+                                <strong>Пример HTML кода:</strong>
+                                <div class="code-example">
+&lt;!DOCTYPE html&gt;
+&lt;html&gt;
+&lt;head&gt;
+    &lt;title&gt;Мой сайт&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1&gt;Привет, мир!&lt;/h1&gt;
+    &lt;p&gt;Это мой первый сайт.&lt;/p&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+                                </div>
+                                <p>Браузер видит: есть заголовок "Привет, мир!" и параграф с текстом "Это мой первый сайт."</p>
+                            </div>
+                        `
+                    },
+                    {
+                        title: "Как это работает?",
+                        icon: "fas fa-cogs",
+                        content: `
+                            <p>Браузер проходит через несколько простых шагов:</p>
+                            
+                            <ul class="tips-list">
+                                <li><i class="fas fa-search"></i> <strong>Чтение кода:</strong> Браузер считывает код построчно</li>
+                                <li><i class="fas fa-sitemap"></i> <strong>Создание структуры:</strong> Строит дерево элементов (DOM)</li>
+                                <li><i class="fas fa-palette"></i> <strong>Применение стилей:</strong> Читает CSS и понимает, как элементы выглядят</li>
+                                <li><i class="fas fa-handshake"></i> <strong>Объединение:</strong> Соединяет структуру со стилями</li>
+                            </ul>
+                            
+                            <div class="example-box">
+                                <strong>Что влияет на скорость:</strong>
+                                <ul class="tips-list">
+                                    <li><i class="fas fa-file"></i> Размер HTML и CSS файлов</li>
+                                    <li><i class="fas fa-network-wired"></i> Скорость интернета</li>
+                                    <li><i class="fas fa-microchip"></i> Мощность компьютера</li>
+                                </ul>
+                            </div>
+                        `
+                    },
+                    {
+                        title: "Советы для начинающих",
+                        icon: "fas fa-graduation-cap",
+                        content: `
+                            <p>Вот несколько простых советов для улучшения парсинга:</p>
+                            
+                            <div class="example-box">
+                                <strong>1. Пишите чистый код</strong>
+                                <div class="code-example">
+&lt;!-- Хорошо --&gt;
+&lt;div class="header"&gt;
+    &lt;h1&gt;Заголовок&lt;/h1&gt;
+&lt;/div&gt;
+
+&lt;!-- Плохо --&gt;
+&lt;DIV CLASS="header"&gt;&lt;H1&gt;Заголовок&lt;/H1&gt;&lt;/DIV&gt;
+                                </div>
+                                <p>Используйте правильные теги и соблюдайте структуру.</p>
+                            </div>
+                            
+                            <div class="example-box">
+                                <strong>2. Минимизируйте код</strong>
+                                <p>Удаляйте лишние пробелы и комментарии в финальной версии сайта.</p>
+                            </div>
+                            
+                            <div class="example-box">
+                                <strong>3. Разделяйте CSS</strong>
+                                <p>Используйте отдельные CSS файлы вместо встроенных стилей.</p>
+                            </div>
+                            
+                            <p><strong>Простое правило:</strong> Чем проще и чище ваш код, тем быстрее браузер его поймёт!</p>
+                        `
+                    }
+                ]
+            },
+            "dom-tree": {
+                name: "DOM Tree",
+                tagline: "Структурное дерево всех элементов страницы",
+                complexity: "Средняя",
+                executionThread: "Основной",
+                blocksRendering: "Да",
+                optimizationTip: "Упрощайте структуру HTML",
+                simpleDescription: `
+                    <p>DOM Tree — это структурное дерево всех элементов на странице.</p>
+                    
+                    <p><strong>Аналогия:</strong> представьте семейное дерево. DOM Tree показывает отношения между элементами: родители, дети, братья.</p>
+                    
+                    <p><strong>Что содержит DOM:</strong><br>
+                    1. Все HTML элементы (теги)<br>
+                    2. Их атрибуты (class, id, href)<br>
+                    3. Текстовое содержимое<br>
+                    4. Иерархию элементов</p>
+                    
+                    <p>JavaScript может изменять DOM, что позволяет создавать динамические страницы.</p>
+                `,
+                modalSections: [
+                    {
+                        title: "Что такое DOM Tree?",
+                        icon: "fas fa-sitemap",
+                        content: `
+                            <p>DOM (Document Object Model) Tree — это дерево объектов, представляющих структуру HTML документа.</p>
+                            
+                            <div class="simple-explanation">
+                                <h5><i class="fas fa-lightbulb"></i> Простая аналогия</h5>
+                                <p>Представьте, что страница — это большой склад. DOM Tree — это каталог склада, который показывает, где что находится: в каком отделе, на какой полке, в какой коробке.</p>
+                            </div>
+                            
+                            <div class="example-box">
+                                <strong>Пример HTML и соответствующего DOM:</strong>
+                                <div class="code-example">
+&lt;html&gt;
+  &lt;head&gt;
+    &lt;title&gt;Страница&lt;/title&gt;
+  &lt;/head&gt;
+  &lt;body&gt;
+    &lt;h1&gt;Заголовок&lt;/h1&gt;
+    &lt;p&gt;Текст&lt;/p&gt;
+  &lt;/body&gt;
+&lt;/html&gt;
+                                </div>
+                                <p>DOM Tree будет выглядеть так: html → [head, body] → head → title → body → [h1, p]</p>
+                            </div>
+                        `
+                    }
+                ]
+            },
+            "render-tree": {
+                name: "Render Tree",
+                tagline: "Объединение структуры и стилей для отображения",
+                complexity: "Низкая",
+                executionThread: "Основной",
+                blocksRendering: "Да",
+                optimizationTip: "Избегайте сложных структур",
+                simpleDescription: `
+                    <p>Render Tree — это визуальная карта страницы.</p>
+                    
+                    <p><strong>Простыми словами:</strong> это как если бы вы взяли чертеж дома (DOM) и инструкцию по покраске (CSSOM), и создали финальный план для художника.</p>
+                    
+                    <p><strong>Что происходит:</strong><br>
+                    1. Браузер берёт структуру страницы (DOM)<br>
+                    2. Добавляет информацию о стилях (CSSOM)<br>
+                    3. Создаёт окончательный план для отрисовки<br>
+                    4. Исключает невидимые элементы (например, скрытые блоки)</p>
+                    
+                    <p>Только после этого браузер начинает рисовать страницу на экране.</p>
+                `,
+                modalSections: [
+                    {
+                        title: "Что такое Render Tree?",
+                        icon: "fas fa-project-diagram",
+                        content: `
+                            <p>Render Tree — это окончательный план, по которому браузер рисует страницу.</p>
+                            
+                            <div class="simple-explanation">
+                                <h5><i class="fas fa-lightbulb"></i> Простая аналогия</h5>
+                                <p>Представьте, что вы строите дом. У вас есть чертеж (DOM) и каталог с красками (CSS). Render Tree — это итоговый план, где указано, какая стена каким цветом будет покрашена.</p>
+                            </div>
+                            
+                            <div class="example-box">
+                                <strong>Что входит в Render Tree:</strong>
+                                <ul class="tips-list">
+                                    <li><i class="fas fa-eye"></i> Все видимые элементы</li>
+                                    <li><i class="fas fa-paint-brush"></i> Их стили и цвета</li>
+                                    <li><i class="fas fa-ruler"></i> Размеры и позиции</li>
+                                </ul>
+                            </div>
+                            
+                            <div class="example-box">
+                                <strong>Что не входит:</strong>
+                                <ul class="tips-list">
+                                    <li><i class="fas fa-eye-slash"></i> Скрытые элементы (display: none)</li>
+                                    <li><i class="fas fa-code"></i> HTML комментарии</li>
+                                    <li><i class="fas fa-cog"></i> Мета-теги и скрипты</li>
+                                </ul>
+                            </div>
+                        `
+                    }
+                ]
+            },
+            layout: {
+                name: "Layout (Reflow)",
+                tagline: "Расчёт позиций и размеров всех элементов",
+                complexity: "Высокая",
+                executionThread: "Основной",
+                blocksRendering: "Да",
+                optimizationTip: "Изменяйте стили группами",
+                simpleDescription: `
+                    <p>Layout — это когда браузер решает, где и какого размера будет каждый элемент на странице.</p>
+                    
+                    <p><strong>Аналогия:</strong> представьте, что вы расставляете мебель в комнате. Сначала нужно измерить комнату, затем решить, где будет стоять каждый предмет.</p>
+                    
+                    <p><strong>Что делает браузер:</strong><br>
+                    1. Измеряет каждый элемент<br>
+                    2. Рассчитывает его положение<br>
+                    3. Определяет, как элементы взаимодействуют друг с другом<br>
+                    4. Создаёт точную карту расположения</p>
+                    
+                    <p><strong>Важно:</strong> если вы меняете размеры элементов, браузеру приходится пересчитывать всё заново!</p>
+                `,
+                modalSections: [
+                    {
+                        title: "Что такое Layout?",
+                        icon: "fas fa-ruler-combined",
+                        content: `
+                            <p>Layout — это процесс расчёта точного расположения всех элементов на странице.</p>
+                            
+                            <div class="simple-explanation">
+                                <h5><i class="fas fa-lightbulb"></i> Простая аналогия</h5>
+                                <p>Представьте, что вы устраиваете вечеринку и расставляете столы и стулья. Вы измеряете комнату, считаете гостей и решаете, где что поставить, чтобы всем было удобно.</p>
+                            </div>
+                            
+                            <div class="example-box">
+                                <strong>Что вызывает перерасчет layout:</strong>
+                                <ul class="tips-list">
+                                    <li><i class="fas fa-expand-alt"></i> Изменение размеров окна браузера</li>
+                                    <li><i class="fas fa-plus"></i> Добавление или удаление элементов</li>
+                                    <li><i class="fas fa-text-height"></i> Изменение текста или шрифтов</li>
+                                    <li><i class="fas fa-sliders-h"></i> Изменение CSS свойств (ширина, высота, отступы)</li>
+                                </ul>
+                            </div>
+                            
+                            <div class="example-box">
+                                <strong>Совет по оптимизации:</strong>
+                                <p>Используйте CSS свойство <code>transform</code> для анимаций вместо изменения <code>top</code> или <code>left</code>. Transform не вызывает перерасчет layout!</p>
+                            </div>
+                        `
+                    }
+                ]
+            },
+            painting: {
+                name: "Painting",
+                tagline: "Отрисовка пикселей на экране",
+                complexity: "Средняя",
+                executionThread: "Композитный",
+                blocksRendering: "Нет",
+                optimizationTip: "Используйте CSS-анимации",
+                simpleDescription: `
+                    <p>Painting — это когда браузер превращает все расчёты в реальную картинку на экране.</p>
+                    
+                    <p><strong>Простыми словами:</strong> это как художник, который рисует на холсте, используя план (layout) и палитру (стили).</p>
+                    
+                    <p><strong>Этапы отрисовки:</strong><br>
+                    1. <strong>Заполнение пикселей:</strong> Браузер "раскрашивает" каждый элемент<br>
+                    2. <strong>Добавление деталей:</strong> Тени, градиенты, рамки<br>
+                    3. <strong>Сборка слоёв:</strong> Все элементы собираются в одну картинку</p>
+                    
+                    <p>Современные браузеры используют видеокарту для ускорения этого процесса.</p>
+                `,
+                modalSections: [
+                    {
+                        title: "Что такое Painting?",
+                        icon: "fas fa-paint-brush",
+                        content: `
+                            <p>Painting — это финальный этап, когда браузер рисует пиксели на экране.</p>
+                            
+                            <div class="simple-explanation">
+                                <h5><i class="fas fa-lightbulb"></i> Простая аналогия</h5>
+                                <p>Представьте, что вы печатаете фотографию. У вас есть цифровой файл (Render Tree) и принтер. Painting — это процесс, когда принтер наносит чернила на бумагу, создавая реальное изображение.</p>
+                            </div>
+                            
+                            <div class="example-box">
+                                <strong>Этапы отрисовки:</strong>
+                                <ol style="color: var(--gray-light); padding-left: 1.5rem; margin: 1rem 0;">
+                                    <li><strong>Создание списка отрисовки:</strong> Что нужно нарисовать</li>
+                                    <li><strong>Растеризация:</strong> Заполнение пикселей цветом</li>
+                                    <li><strong>Композиция:</strong> Сборка слоев в одно изображение</li>
+                                </ol>
+                            </div>
+                            
+                            <div class="example-box">
+                                <strong>Советы по оптимизации:</strong>
+                                <ul class="tips-list">
+                                    <li><i class="fas fa-film"></i> Используйте CSS-анимации вместо JavaScript</li>
+                                    <li><i class="fas fa-layer-group"></i> Применяйте <code>will-change</code> для сложных анимаций</li>
+                                    <li><i class="fas fa-gpu"></i> Используйте свойства, которые ускоряются видеокартой (transform, opacity)</li>
+                                </ul>
+                            </div>
+                        `
+                    }
+                ]
+            },
+            "compositing": {
+                name: "Compositing",
+                tagline: "Сборка всех слоёв в конечное изображение",
+                complexity: "Низкая",
+                executionThread: "Композитный",
+                blocksRendering: "Нет",
+                optimizationTip: "Используйте отдельные слои для анимаций",
+                simpleDescription: `
+                    <p>Compositing — это финальный этап, когда браузер собирает все слои в одну картинку.</p>
+                    
+                    <p><strong>Аналогия:</strong> представьте, что вы делаете коллаж из нескольких фотографий. Вы накладываете их друг на друга в правильном порядке, чтобы получить итоговое изображение.</p>
+                    
+                    <p><strong>Что делает браузер:</strong><br>
+                    1. Разбивает страницу на слои<br>
+                    2. Рисует каждый слой отдельно<br>
+                    3. Собирает слои в правильном порядке (z-index)<br>
+                    4. Отправляет финальное изображение на экран</p>
+                    
+                    <p>Этот этап выполняется на видеокарте для максимальной скорости.</p>
+                `,
+                modalSections: [
+                    {
+                        title: "Что такое Compositing?",
+                        icon: "fas fa-layer-group",
+                        content: `
+                            <p>Compositing — это процесс сборки всех слоёв страницы в одно изображение.</p>
+                            
+                            <div class="simple-explanation">
+                                <h5><i class="fas fa-lightbulb"></i> Простая аналогия</h5>
+                                <p>Представьте, что вы делаете сэндвич. У вас есть хлеб (фон), салат (один слой), помидор (второй слой), сыр (третий слой). Compositing — это когда вы складываете всё в правильном порядке и получаете готовый сэндвич.</p>
+                            </div>
+                            
+                            <div class="example-box">
+                                <strong>Преимущества композитинга:</strong>
+                                <ul class="tips-list">
+                                    <li><i class="fas fa-bolt"></i> <strong>Высокая скорость:</strong> Видеокарта обрабатывает слои параллельно</li>
+                                    <li><i class="fas fa-sync-alt"></i> <strong>Эффективность:</strong> При изменении одного слоя не нужно перерисовывать всю страницу</li>
+                                    <li><i class="fas fa-film"></i> <strong>Плавные анимации:</strong> Отдельные слои можно анимировать независимо</li>
+                                </ul>
+                            </div>
+                            
+                            <div class="example-box">
+                                <strong>Когда браузер создаёт отдельные слои:</strong>
+                                <ul class="tips-list">
+                                    <li><i class="fas fa-video"></i> Элементы с 3D трансформациями (transform: translate3d)</li>
+                                    <li><i class="fas fa-film"></i> Анимируемые элементы с will-change</li>
+                                    <li><i class="fas fa-closed-captioning"></i> Видео и canvas элементы</li>
+                                    <li><i class="fas fa-window-restore"></i> Элементы с position: fixed</li>
+                                </ul>
+                            </div>
+                        `
+                    }
+                ]
+            },
+            "js-engine": {
+                name: "JS Engine",
+                tagline: "Выполнение JavaScript кода",
+                complexity: "Очень высокая",
+                executionThread: "Основной",
+                blocksRendering: "Зависит от кода",
+                optimizationTip: "Разбивайте задачи на части",
+                simpleDescription: `
+                    <p>JavaScript Engine — это "мозг", который выполняет весь JavaScript код на странице.</p>
+                    
+                    <p><strong>Аналогия:</strong> если страница — это дом, то JavaScript — это электричество и умные системы в этом доме.</p>
+                    
+                    <p><strong>Что делает JS Engine:</strong><br>
+                    1. <strong>Читает код:</strong> Понимает, что нужно сделать<br>
+                    2. <strong>Выполняет команды:</strong> Действует по инструкциям<br>
+                    3. <strong>Реагирует на события:</strong> Нажатия кнопок, движение мыши<br>
+                    4. <strong>Обновляет страницу:</strong> Меняет контент без перезагрузки</p>
+                    
+                    <p><strong>Важно:</strong> сложный JavaScript код может замедлить работу страницы.</p>
+                `,
+                modalSections: [
+                    {
+                        title: "Что такое JavaScript Engine?",
+                        icon: "fas fa-brain",
+                        content: `
+                            <p>JavaScript Engine — это специальная программа внутри браузера, которая выполняет JavaScript код.</p>
+                            
+                            <div class="simple-explanation">
+                                <h5><i class="fas fa-lightbulb"></i> Простая аналогия</h5>
+                                <p>Представьте, что JavaScript Engine — это переводчик на важной встрече. Вы говорите на JavaScript (человеческом языке), а браузер понимает только машинный код. Движок переводит ваши команды на язык, понятный компьютеру.</p>
+                            </div>
+                            
+                            <div class="example-box">
+                                <strong>Как работает движок:</strong>
+                                <ul class="tips-list">
+                                    <li><i class="fas fa-book"></i> <strong>Парсинг:</strong> Читает и понимает код</li>
+                                    <li><i class="fas fa-bolt"></i> <strong>Компиляция:</strong> Превращает код в команды для компьютера</li>
+                                    <li><i class="fas fa-running"></i> <strong>Выполнение:</strong> Запускает код</li>
+                                    <li><i class="fas fa-recycle"></i> <strong>Очистка:</strong> Удаляет ненужные данные</li>
+                                </ul>
+                            </div>
+                            
+                            <div class="example-box">
+                                <strong>Советы для начинающих:</strong>
+                                <ul class="tips-list">
+                                    <li><i class="fas fa-code"></i> Разбивайте код на маленькие функции</li>
+                                    <li><i class="fas fa-hourglass-half"></i> Не выполняйте сложные вычисления в основном потоке</li>
+                                    <li><i class="fas fa-users"></i> Используйте Web Workers для тяжелых задач</li>
+                                </ul>
+                            </div>
+                        `
+                    }
+                ]
+            },
+            "event-loop": {
+                name: "Event Loop",
+                tagline: "Управление всеми задачами и событиями",
+                complexity: "Высокая",
+                executionThread: "Основной",
+                blocksRendering: "Нет",
+                optimizationTip: "Используйте requestAnimationFrame",
+                simpleDescription: `
+                    <p>Event Loop — это система, которая управляет всеми задачами в браузере.</p>
+                    
+                    <p><strong>Аналогия:</strong> как диспетчер в аэропорту, который решает, какой самолет взлетает следующим, чтобы не было столкновений.</p>
+                    
+                    <p><strong>Что делает Event Loop:</strong><br>
+                    1. <strong>Принимает задачи:</strong> Клики, таймеры, анимации<br>
+                    2. <strong>Ставит в очередь:</strong> Решает порядок выполнения<br>
+                    3. <strong>Управляет приоритетами:</strong> Что важнее сделать сейчас<br>
+                    4. <strong>Предотвращает зависания:</strong> Не даёт странице "зависнуть"</p>
+                    
+                    <p>Благодаря Event Loop страница остаётся плавной и отзывчивой.</p>
+                `,
+                modalSections: [
+                    {
+                        title: "Что такое Event Loop?",
+                        icon: "fas fa-tasks",
+                        content: `
+                            <p>Event Loop — это система, которая управляет выполнением всех задач в браузере.</p>
+                            
+                            <div class="simple-explanation">
+                                <h5><i class="fas fa-lightbulb"></i> Простая аналогия</h5>
+                                <p>Представьте, что вы шеф-повар на кухне. У вас есть несколько заказов (задачи). Вы не можете готовить всё сразу, поэтому решаете, что приготовить первым, что вторым. Event Loop работает так же — управляет очередностью выполнения задач.</p>
+                            </div>
+                            
+                            <div class="example-box">
+                                <strong>Типы задач в очереди:</strong>
+                                <ul class="tips-list">
+                                    <li><i class="fas fa-bolt"></i> <strong>Синхронные задачи:</strong> Выполняются сразу (обычный код)</li>
+                                    <li><i class="fas fa-clock"></i> <strong>Макрозадачи:</strong> Выполняются позже (setTimeout, события)</li>
+                                    <li><i class="fas fa-microchip"></i> <strong>Микрозадачи:</strong> Выполняются между задачами (Promise)</li>
+                                    <li><i class="fas fa-film"></i> <strong>Анимации:</strong> Задачи отрисовки</li>
+                                </ul>
+                            </div>
+                            
+                            <div class="example-box">
+                                <strong>Пример работы:</strong>
+                                <div class="code-example">
+console.log("1. Начало"); // Синхронная задача
+
+setTimeout(() => {
+    console.log("3. Через 0 секунд"); // Макрозадача
+}, 0);
+
+Promise.resolve().then(() => {
+    console.log("2. Promise"); // Микрозадача
+});
+
+console.log("4. Конец"); // Синхронная задача
+
+// Выведет: 1, 4, 2, 3
+                                </div>
+                                <p>Сначала выполняются все синхронные задачи, затем микрозадачи, затем макрозадачи.</p>
+                            </div>
+                        `
+                    }
+                ]
+            }
+        };
+
+        // Состояние
+        let currentProcess = 'parsing';
+        let currentModalSection = 0;
+
+        // Элементы DOM
+        const processName = document.getElementById('processName');
+        const processTagline = document.getElementById('processTagline');
+        const complexity = document.getElementById('complexity');
+        const executionThread = document.getElementById('executionThread');
+        const blocksRendering = document.getElementById('blocksRendering');
+        const optimizationTip = document.getElementById('optimizationTip');
+        const processDescription = document.getElementById('processDescription');
+        
+        const nodes = document.querySelectorAll('.node');
+        const connections = document.querySelectorAll('.connection');
+        const timelineItems = document.querySelectorAll('.timeline-item');
+        
+        // Модальное окно
+        const modal = document.getElementById('processModal');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalBody = document.getElementById('modalBody');
+        const closeModal = document.getElementById('closeModal');
+        const learnMoreBtn = document.getElementById('learnMoreBtn');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const modalSteps = document.getElementById('modalSteps');
+
+        // Инициализация
+        function init() {
+            updateDisplay();
+            setupEventListeners();
+            disableScroll();
+        }
+
+        // Обновление отображения
+        function updateDisplay() {
+            const processData = processes[currentProcess];
+            
+            // Обновление левой панели
+            processName.textContent = processData.name;
+            processTagline.textContent = processData.tagline;
+            complexity.textContent = processData.complexity;
+            executionThread.textContent = processData.executionThread;
+            blocksRendering.textContent = processData.blocksRendering;
+            optimizationTip.textContent = processData.optimizationTip;
+            processDescription.innerHTML = processData.simpleDescription;
+            
+            // Обновление схемы
+            updateSchema();
+            
+            // Обновление timeline
+            updateTimeline();
+        }
+
+        // Обновление схемы
+        function updateSchema() {
+            // Сброс всех активных состояний
+            nodes.forEach(node => node.classList.remove('active'));
+            connections.forEach(conn => conn.classList.remove('active'));
+            
+            // Активация текущего узла
+            const nodeMap = {
+                'parsing': 'node1',
+                'dom-tree': 'node2',
+                'render-tree': 'node3',
+                'layout': 'node4',
+                'painting': 'node5',
+                'compositing': 'node6',
+                'js-engine': 'node7',
+                'event-loop': 'node8'
+            };
+            
+            const currentNode = document.getElementById(nodeMap[currentProcess]);
+            if (currentNode) {
+                currentNode.classList.add('active');
+            }
+            
+            // Активация соединений
+            const connectionMap = {
+                'parsing': ['conn1'],
+                'dom-tree': ['conn1', 'conn2'],
+                'render-tree': ['conn1', 'conn2', 'conn4'],
+                'layout': ['conn1', 'conn2', 'conn3', 'conn4', 'conn6'],
+                'painting': ['conn1', 'conn2', 'conn3', 'conn4', 'conn6', 'conn7'],
+                'compositing': ['conn1', 'conn2', 'conn3', 'conn4', 'conn5', 'conn6', 'conn7'],
+                'js-engine': ['conn8'],
+                'event-loop': ['conn8', 'conn9']
+            };
+            
+            const activeConnections = connectionMap[currentProcess] || [];
+            activeConnections.forEach(connId => {
+                const conn = document.getElementById(connId);
+                if (conn) {
+                    conn.classList.add('active');
+                }
+            });
+        }
+
+        // Обновление timeline
+        function updateTimeline() {
+            timelineItems.forEach(item => {
+                item.classList.remove('active');
+                if (item.dataset.process === currentProcess) {
+                    item.classList.add('active');
+                }
+            });
+        }
+
+        // Показать модальное окно
+        function showModal() {
+            const processData = processes[currentProcess];
+            modalTitle.textContent = processData.name;
+            currentModalSection = 0;
+            updateModalContent();
+            modal.style.display = 'block';
+            document.body.style.overflow = 'hidden';
+        }
+
+        // Обновить содержимое модального окна
+        function updateModalContent() {
+            const processData = processes[currentProcess];
+            const sections = processData.modalSections;
+            
+            if (!sections || sections.length === 0) {
+                modalBody.innerHTML = `
+                    <div class="simple-explanation">
+                        <h5><i class="fas fa-info-circle"></i> Информация скоро появится</h5>
+                        <p>Мы работаем над добавлением подробных объяснений для этого раздела. Скоро здесь будет много полезной информации!</p>
+                    </div>
+                `;
+                prevBtn.style.display = 'none';
+                nextBtn.style.display = 'none';
+                modalSteps.style.display = 'none';
+                return;
+            }
+            
+            const section = sections[currentModalSection];
+            modalBody.innerHTML = section.content;
+            modalSteps.textContent = `Шаг ${currentModalSection + 1} из ${sections.length}`;
+            
+            // Управление кнопками навигации
+            prevBtn.style.display = currentModalSection > 0 ? 'flex' : 'none';
+            nextBtn.innerHTML = currentModalSection < sections.length - 1 ? 
+                `Далее <i class="fas fa-arrow-right"></i>` : 
+                `Закрыть <i class="fas fa-check"></i>`;
+            
+            modalSteps.style.display = 'block';
+        }
+
+        // Настройка обработчиков событий
+        function setupEventListeners() {
+            // Клик по узлам схемы
+            nodes.forEach(node => {
+                node.addEventListener('click', function() {
+                    const nodeId = this.id;
+                    const processMap = {
+                        'node1': 'parsing',
+                        'node2': 'dom-tree',
+                        'node3': 'render-tree',
+                        'node4': 'layout',
+                        'node5': 'painting',
+                        'node6': 'compositing',
+                        'node7': 'js-engine',
+                        'node8': 'event-loop'
+                    };
+                    
+                    if (processMap[nodeId]) {
+                        currentProcess = processMap[nodeId];
+                        updateDisplay();
+                    }
+                });
+            });
+            
+            // Клик по timeline
+            timelineItems.forEach(item => {
+                item.addEventListener('click', function() {
+                    currentProcess = this.dataset.process;
+                    updateDisplay();
+                });
+            });
+            
+            // Кнопка "Подробнее"
+            learnMoreBtn.addEventListener('click', showModal);
+            
+            // Закрытие модального окна
+            closeModal.addEventListener('click', function() {
+                modal.style.display = 'none';
+                document.body.style.overflow = 'hidden';
+            });
+            
+            // Клик вне модального окна
+            modal.addEventListener('click', function(e) {
+                if (e.target === modal) {
+                    modal.style.display = 'none';
+                    document.body.style.overflow = 'hidden';
+                }
+            });
+            
+            // Кнопки навигации в модальном окне
+            prevBtn.addEventListener('click', function() {
+                if (currentModalSection > 0) {
+                    currentModalSection--;
+                    updateModalContent();
+                }
+            });
+            
+            nextBtn.addEventListener('click', function() {
+                const sections = processes[currentProcess].modalSections;
+                if (currentModalSection < sections.length - 1) {
+                    currentModalSection++;
+                    updateModalContent();
+                } else {
+                    modal.style.display = 'none';
+                    document.body.style.overflow = 'hidden';
+                }
+            });
+            
+            // Закрытие по клавише ESC
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape' && modal.style.display === 'block') {
+                    modal.style.display = 'none';
+                    document.body.style.overflow = 'hidden';
+                }
+            });
+        }
+
+        // Отключение скролла
+        function disableScroll() {
+            document.addEventListener('wheel', preventDefault, { passive: false });
+            document.addEventListener('touchmove', preventDefault, { passive: false });
+            document.addEventListener('keydown', preventScrollKeys);
+            
+            function preventDefault(e) {
+                if (!e.target.closest('.description-content') && 
+                    !e.target.closest('.modal-body')) {
+                    e.preventDefault();
+                }
+            }
+            
+            function preventScrollKeys(e) {
+                const keys = [32, 33, 34, 35, 36, 37, 38, 39, 40];
+                if (keys.includes(e.keyCode)) {
+                    e.preventDefault();
+                }
+            }
+        }
+
+        // Запуск при загрузке
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
